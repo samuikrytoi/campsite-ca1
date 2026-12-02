@@ -30,7 +30,7 @@ public class MyList<T> implements Serializable {
 
     private Node head; // First node in the list
     private int size;  // Current number of elements in the list
-
+//1
     /**
      * Constructor initializes an empty list.
      */
@@ -60,7 +60,7 @@ public class MyList<T> implements Serializable {
         }
         size++;
     }
-
+//2
     /**
      * Retrieves an element at a specific index (0-based), just like ArrayList.get(i).
      * This makes it easy to use standard for-loops across the application.
@@ -79,7 +79,7 @@ public class MyList<T> implements Serializable {
         }
         return current.data;
     }
-
+//3
     /**
      * Removes the first occurrence of the specified element from the list.
      *
@@ -112,7 +112,7 @@ public class MyList<T> implements Serializable {
 
         return false; // Element not found
     }
-
+//4
     /**
      * Checks if the list contains a specific element (using .equals()).
      * Useful for checking facilities (e.g., if a campsite has "WiFi" or "Pool").

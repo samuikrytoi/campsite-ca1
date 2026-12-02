@@ -21,7 +21,7 @@ public class CampingArea implements Serializable {
         this.description = description;
         this.plots = new MyList<>();
     }
-
+//6 create
     /**
      * Adds a new plot to this camping area.
      * Checks if a plot with the same ID already exists.
@@ -36,7 +36,7 @@ public class CampingArea implements Serializable {
         plots.add(plot);
         return true;
     }
-
+//7 add
     /**
      * Finds a plot by its identifier.
      * 
@@ -52,7 +52,7 @@ public class CampingArea implements Serializable {
         }
         return null;
     }
-
+//8  find
     /**
      * Removes a plot by its identifier.
      * 
@@ -66,7 +66,7 @@ public class CampingArea implements Serializable {
         }
         return false;
     }
-
+//9 delete
     // --- Getters and Setters ---
 
     public String getAreaId() { return areaId; }
@@ -82,3 +82,4 @@ public class CampingArea implements Serializable {
         return areaId + " (" + plots.size() + " plots) - " + description;
     }
 }
+//10 button

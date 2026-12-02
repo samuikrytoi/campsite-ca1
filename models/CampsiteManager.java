@@ -28,7 +28,7 @@ public class CampsiteManager implements Serializable {
         this.guests = new MyList<>();
         this.nextBookingIdCounter = 1001;
     }
-
+//11
     // =========================================================================
     // 1. Campsite & Area Management
     // =========================================================================
@@ -70,7 +70,7 @@ public class CampsiteManager implements Serializable {
         }
         return false;
     }
-
+//12
     // =========================================================================
     // 2. Guest Management
     // =========================================================================
@@ -178,7 +178,7 @@ public class CampsiteManager implements Serializable {
         }
         return false;
     }
-
+//14
     // =========================================================================
     // 4. Smart Find Facility
     // =========================================================================
@@ -222,7 +222,7 @@ public class CampsiteManager implements Serializable {
         }
         return null; // No match found
     }
-
+//15
     // =========================================================================
     // 5. Remove Plot with Auto-Reassignment
     // =========================================================================
@@ -282,7 +282,7 @@ public class CampsiteManager implements Serializable {
     // =========================================================================
     // 6. Persistence & Reset
     // =========================================================================
-
+//16
     /**
      * Clears all system data (Reset facility).
      */
@@ -317,3 +317,5 @@ public class CampsiteManager implements Serializable {
     public MyList<Campsite> getCampsites() { return campsites; }
     public MyList<Guest> getGuests() { return guests; }
 }
+
+//17

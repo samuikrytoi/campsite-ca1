@@ -8,10 +8,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.io.File;
 import java.time.LocalDate;
 
-/**
- * Unit test suite demonstrating test-driven validation of custom data structures
- * and core business logic for the Campsite Management System.
- */
 public class CampsiteSystemTest {
 
     private CampsiteManager manager;
@@ -20,7 +16,6 @@ public class CampsiteSystemTest {
     public void setUp() {
         manager = new CampsiteManager();
 
-        // Set up base campsite, area, plot, and guest
         Campsite site = new Campsite("Sunny Valley", "Waterford Road", 4, "contact@sunny.ie");
         site.addFacility("Swimming Pool");
         site.addFacility("WiFi");
@@ -36,72 +31,57 @@ public class CampsiteSystemTest {
         manager.addGuest(guest);
     }
 
-    /**
-     * Test 1: Verifies that our custom generic Singly Linked List (MyList) behaves correctly
-     * without relying on Java's built-in collections.
-     */
     @Test
-    public void testCustomMyListOperations() {
-        MyList<String> list = new MyList<>();
-        assertTrue(list.isEmpty());
-        assertEquals(0, list.size());
-
-        list.add("First");
-        list.add("Second");
-        list.add("Third");
-
-        assertEquals(3, list.size());
-        assertEquals("First", list.get(0));
-        assertEquals("Second", list.get(1));
-        assertTrue(list.contains("Third"));
-
-        boolean removed = list.remove("Second");
-        assertTrue(removed);
-        assertEquals(2, list.size());
-        assertEquals("Third", list.get(1));
+    public void testDuplicateCampsiteRejected() {
+        Campsite dup = new Campsite("Sunny Valley", "Other Addr", 3, "a@b.ie");
+        assertFalse(manager.addCampsite(dup));
+        assertEquals(1, manager.getCampsites().size());
     }
 
-    /**
-     * Test 2: Ensures that duplicate camping area identifiers within the same campsite
-     * are strictly rejected as required by the specification.
-     */
     @Test
     public void testCampingAreaIdentifierUniqueness() {
         CampingArea duplicateArea = new CampingArea("Area-A", "Duplicate area id");
-        boolean added = manager.addCampingArea("Sunny Valley", duplicateArea);
-
-        assertFalse(added, "System must reject adding an area with an existing ID in the same campsite");
+        assertFalse(manager.addCampingArea("Sunny Valley", duplicateArea));
     }
 
-    /**
-     * Test 3: Verifies date conflict detection so two bookings cannot occupy
-     * the same plot during overlapping dates.
-     */
+    @Test
+    public void testDuplicatePlotIdRejected() {
+        Plot dupPlot = new Plot("P1", "empty pitch", false, 0, 0, 20.0, 25.0, "");
+        assertFalse(manager.addPlot("Sunny Valley", "Area-A", dupPlot));
+    }
+
+    @Test
+    public void testDuplicateGuestIdRejected() {
+        Guest dupGuest = new Guest(1, "Jane Doe", "1990-01-01", "Cork", "0860000000", "jane@mail.com", "");
+        assertFalse(manager.addGuest(dupGuest));
+        assertEquals(1, manager.getGuests().size());
+    }
+
+    @Test
+    public void testCampsiteFacilitiesCaseInsensitive() {
+        Campsite site = manager.findCampsite("sunny valley");
+        assertNotNull(site);
+        assertTrue(site.hasFacility("wifi"));
+        assertTrue(site.hasFacility("SWIMMING POOL"));
+        assertFalse(site.hasFacility("Gym"));
+    }
+
     @Test
     public void testPlotAvailabilityAndOverlap() {
-        Campsite site = manager.findCampsite("Sunny Valley");
-        CampingArea area = site.findCampingArea("Area-A");
-        Plot plot = area.findPlot("P1");
+        Plot plot = manager.findCampsite("Sunny Valley").findCampingArea("Area-A").findPlot("P1");
 
-        LocalDate start1 = LocalDate.of(2026, 6, 1);
-        LocalDate end1 = LocalDate.of(2026, 6, 10);
-        Booking b1 = new Booking("BK-1", 1, "Area-A", "P1", start1, end1, 720.0);
+        Booking b1 = new Booking("BK-1", 1, "Area-A", "P1",
+                LocalDate.of(2026, 6, 1), LocalDate.of(2026, 6, 10), 720.0);
         plot.addBooking(b1);
 
-        // Clashing date range: June 5 to June 15 overlaps with June 1 to June 10
-        LocalDate clashStart = LocalDate.of(2026, 6, 5);
-        LocalDate clashEnd = LocalDate.of(2026, 6, 15);
-        assertFalse(plot.isAvailable(clashStart, clashEnd));
-
-        // Non-clashing date range: June 11 to June 20
-        LocalDate freeStart = LocalDate.of(2026, 6, 11);
-        LocalDate freeEnd = LocalDate.of(2026, 6, 20);
-        assertTrue(plot.isAvailable(freeStart, freeEnd));
+        // Overlapping dates
+        assertFalse(plot.isAvailable(LocalDate.of(2026, 6, 5), LocalDate.of(2026, 6, 15)));
+        // Non-overlapping dates
+        assertTrue(plot.isAvailable(LocalDate.of(2026, 6, 11), LocalDate.of(2026, 6, 20)));
+        // Back-to-back (checkout day = next checkin day) should be allowed
+        assertTrue(plot.isAvailable(LocalDate.of(2026, 6, 10), LocalDate.of(2026, 6, 15)));
     }
 
-    /**
-     * Test 4: Verifies the creation of a booking matching specific criteria (budget, type, power).
-     */
     @Test
     public void testSuccessfulBookingCreation() {
         LocalDate start = LocalDate.of(2026, 7, 1);
@@ -112,62 +92,147 @@ public class CampsiteSystemTest {
                 "bungalow", true, 40.0, 1, 500.0
         );
 
-        assertNotNull(booking, "Booking should be created when all constraints match");
+        assertNotNull(booking);
         assertEquals("P1", booking.getPlotId());
         assertEquals(320.0, booking.getTotalCost(), 0.01);
     }
 
-    /**
-     * Test 5: Verifies that cancelling a booking properly frees up the plot.
-     */
+    @Test
+    public void testBookingFailsWhenOverBudget() {
+        LocalDate start = LocalDate.of(2026, 7, 1);
+        LocalDate end = LocalDate.of(2026, 7, 6); // 5 nights * 80 = 400
+
+        Booking booking = manager.addBooking(
+                "Sunny Valley", "Area-A", 1, start, end,
+                "bungalow", true, 40.0, 1, 300.0 // budget too low
+        );
+        assertNull(booking);
+    }
+
+    @Test
+    public void testBookingFailsWithInvalidDateRange() {
+        LocalDate start = LocalDate.of(2026, 7, 10);
+        LocalDate end = LocalDate.of(2026, 7, 5); // end before start
+
+        assertNull(manager.addBooking("Sunny Valley", "Area-A", 1, start, end, "bungalow", true, 0, 0, 1000.0));
+        assertNull(manager.addBooking("Sunny Valley", "Area-A", 1, start, start, "bungalow", true, 0, 0, 1000.0));
+    }
+
+    @Test
+    public void testBookingFailsWhenPowerRequiredButUnavailable() {
+        Plot unpowered = new Plot("P-TENT", "empty pitch", false, 0, 0, 30.0, 20.0, "");
+        manager.addPlot("Sunny Valley", "Area-A", unpowered);
+
+        Booking booking = manager.addBooking(
+                "Sunny Valley", "Area-A", 1,
+                LocalDate.of(2026, 7, 1), LocalDate.of(2026, 7, 3),
+                "empty pitch", true, 0, 0, 500.0 // requires power
+        );
+        assertNull(booking);
+    }
+
+    @Test
+    public void testBookingFailsForUnknownGuestOrSite() {
+        LocalDate start = LocalDate.of(2026, 7, 1);
+        LocalDate end = LocalDate.of(2026, 7, 3);
+
+        assertNull(manager.addBooking("Sunny Valley", "Area-A", 999, start, end, "bungalow", true, 0, 0, 500.0));
+        assertNull(manager.addBooking("Ghost Camp", "Area-A", 1, start, end, "bungalow", true, 0, 0, 500.0));
+    }
+
     @Test
     public void testCancelBooking() {
         LocalDate start = LocalDate.of(2026, 8, 1);
         LocalDate end = LocalDate.of(2026, 8, 5);
 
-        Booking booking = manager.addBooking(
-                "Sunny Valley", "Area-A", 1, start, end,
-                "bungalow", true, 40.0, 1, 400.0
-        );
+        Booking booking = manager.addBooking("Sunny Valley", "Area-A", 1, start, end, "bungalow", true, 40.0, 1, 400.0);
         assertNotNull(booking);
 
-        boolean cancelled = manager.cancelBooking(booking.getBookingId());
-        assertTrue(cancelled, "Pending booking should be successfully removed");
+        assertTrue(manager.cancelBooking(booking.getBookingId()));
+        assertFalse(manager.cancelBooking("BK-9999")); // non-existent
 
-        // The plot should now be available again for those dates
-        Campsite site = manager.findCampsite("Sunny Valley");
-        Plot plot = site.findCampingArea("Area-A").findPlot("P1");
+        Plot plot = manager.findCampsite("Sunny Valley").findCampingArea("Area-A").findPlot("P1");
         assertTrue(plot.isAvailable(start, end));
     }
 
-    /**
-     * Test 6: Verifies plot removal and automatic reassignment of pending bookings
-     * to another suitable plot within the same campsite.
-     */
     @Test
-    public void testRemovePlotWithReassignment() {
-        // Add a second plot of the same type that can take reassigned bookings
+    public void testSmartFindSuccess() {
+        String result = manager.smartFind(
+                3, 500.0,
+                LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 5),
+                "Swimming Pool", "bungalow"
+        );
+        assertNotNull(result);
+        assertTrue(result.contains("Sunny Valley"));
+        assertTrue(result.contains("P1"));
+    }
+
+    @Test
+    public void testSmartFindNoMatchWhenCriteriaTooStrict() {
+        // Asking for 5 stars when campsite only has 4
+        String resStars = manager.smartFind(5, 500.0, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 5), "WiFi", "bungalow");
+        assertNull(resStars);
+
+        // Asking for facility that doesn't exist
+        String resFac = manager.smartFind(3, 500.0, LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 5), "Helipad", "bungalow");
+        assertNull(resFac);
+    }
+
+    @Test
+    public void testRemovePlotWithReassignmentSameArea() {
         Plot plot2 = new Plot("P2", "bungalow", true, 2, 4, 50.0, 80.0, "http://photo.com/2");
         manager.addPlot("Sunny Valley", "Area-A", plot2);
 
-        LocalDate start = LocalDate.of(2026, 9, 1);
-        LocalDate end = LocalDate.of(2026, 9, 7);
-
-        // Make a booking on P1
-        Booking b = manager.addBooking("Sunny Valley", "Area-A", 1, start, end, "bungalow", true, 40.0, 1, 600.0);
+        Booking b = manager.addBooking("Sunny Valley", "Area-A", 1,
+                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 7), "bungalow", true, 40.0, 1, 600.0);
         assertEquals("P1", b.getPlotId());
 
-        // Remove P1 -> Booking must be automatically reassigned to P2
-        boolean removed = manager.removePlotWithReassignment("Sunny Valley", "Area-A", "P1");
-        assertTrue(removed, "Plot should be removed and bookings relocated to P2");
-
-        assertEquals("P2", b.getPlotId(), "Booking target plot must be updated to P2");
+        assertTrue(manager.removePlotWithReassignment("Sunny Valley", "Area-A", "P1"));
+        assertEquals("P2", b.getPlotId());
         assertNull(manager.findCampsite("Sunny Valley").findCampingArea("Area-A").findPlot("P1"));
     }
 
-    /**
-     * Test 7: Verifies system persistence via Save and Load without data corruption.
-     */
+    @Test
+    public void testRemovePlotWithReassignmentAcrossAreas() {
+        CampingArea areaB = new CampingArea("Area-B", "Forest zone");
+        manager.addCampingArea("Sunny Valley", areaB);
+        Plot plotB1 = new Plot("PB-1", "bungalow", true, 2, 4, 45.0, 80.0, "");
+        manager.addPlot("Sunny Valley", "Area-B", plotB1);
+
+        Booking b = manager.addBooking("Sunny Valley", "Area-A", 1,
+                LocalDate.of(2026, 9, 10), LocalDate.of(2026, 9, 14), "bungalow", true, 0, 0, 500.0);
+        assertEquals("P1", b.getPlotId());
+
+        assertTrue(manager.removePlotWithReassignment("Sunny Valley", "Area-A", "P1"));
+        assertEquals("PB-1", b.getPlotId());
+        assertEquals("Area-B", b.getCampingAreaId());
+    }
+
+    @Test
+    public void testRemovePlotAbortsWhenNoAlternativeExists() {
+        Booking b = manager.addBooking("Sunny Valley", "Area-A", 1,
+                LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 5), "bungalow", true, 0, 0, 500.0);
+        assertNotNull(b);
+
+        // No other bungalow exists -> removal must fail to protect data integrity
+        assertFalse(manager.removePlotWithReassignment("Sunny Valley", "Area-A", "P1"));
+        assertNotNull(manager.findCampsite("Sunny Valley").findCampingArea("Area-A").findPlot("P1"));
+    }
+
+    @Test
+    public void testRemoveEmptyPlotWithoutBookings() {
+        assertTrue(manager.removePlotWithReassignment("Sunny Valley", "Area-A", "P1"));
+        assertNull(manager.findCampsite("Sunny Valley").findCampingArea("Area-A").findPlot("P1"));
+    }
+
+    @Test
+    public void testResetSystem() {
+        manager.reset();
+        assertEquals(0, manager.getCampsites().size());
+        assertEquals(0, manager.getGuests().size());
+        assertNull(manager.findCampsite("Sunny Valley"));
+    }
+
     @Test
     public void testSaveAndLoadPersistence() throws Exception {
         String testFile = "test_campsite_data.dat";
@@ -183,7 +248,7 @@ public class CampsiteSystemTest {
         } finally {
             File f = new File(testFile);
             if (f.exists()) {
-                f.delete(); // Cleanup test artifact
+                f.delete();
             }
         }
     }

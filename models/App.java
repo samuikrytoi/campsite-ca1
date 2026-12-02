@@ -479,16 +479,54 @@ private Tab createReportsAndGuestTab() {
             }
         });
 
-        btnLookup.setOnAction(e -> {
+btnLookup.setOnAction(e -> {
             try {
                 int gid = Integer.parseInt(tfGuestLookup.getText().trim());
                 Guest g = manager.findGuest(gid);
                 if (g != null) {
-                    reportArea.setText("=== GUEST RECORD ===\n" +
-                            "ID: " + g.getGuestId() + "\nName: " + g.getName() +
-                            "\nDOB: " + g.getDateOfBirth() + "\nAddress: " + g.getAddress() +
-                            "\nEmail: " + g.getEmail() + "\nPhone: " + g.getPhone() +
-                            "\nNotes: " + g.getExtraInfo());
+                    StringBuilder sb = new StringBuilder();
+                    sb.append("=== GUEST RECORD ===\n")
+                      .append("ID: ").append(g.getGuestId())
+                      .append("\nName: ").append(g.getName())
+                      .append("\nDOB: ").append(g.getDateOfBirth())
+                      .append("\nAddress: ").append(g.getAddress())
+                      .append("\nEmail: ").append(g.getEmail())
+                      .append("\nPhone: ").append(g.getPhone())
+                      .append("\nNotes: ").append(g.getExtraInfo())
+                      .append("\n\n=== GUEST BOOKINGS ===\n");
+
+                    int count = 0;
+                    MyList<Campsite> sites = manager.getCampsites();
+                    for (int i = 0; i < sites.size(); i++) {
+                        Campsite c = sites.get(i);
+                        for (int j = 0; j < c.getAreas().size(); j++) {
+                            CampingArea a = c.getAreas().get(j);
+                            for (int k = 0; k < a.getPlots().size(); k++) {
+                                Plot p = a.getPlots().get(k);
+                                for (int b = 0; b < p.getBookings().size(); b++) {
+                                    Booking bk = p.getBookings().get(b);
+                                    if (bk.getGuestId() == gid) {
+                                        String status = bk.getEndDate().isBefore(LocalDate.now()) ? "[PAST]" : "[PENDING]";
+                                        sb.append(status).append(" ")
+                                          .append(bk.getBookingId())
+                                          .append(" | Campsite: ").append(c.getName())
+                                          .append(" | Area: ").append(a.getAreaId())
+                                          .append(" | Plot: ").append(bk.getPlotId())
+                                          .append(" | ").append(bk.getStartDate()).append(" to ").append(bk.getEndDate())
+                                          .append(" | €").append(bk.getTotalCost()).append("\n");
+                                        count++;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (count == 0) {
+                        sb.append("No bookings found for this guest.");
+                    } else {
+                        sb.append("\nTotal Bookings: ").append(count);
+                    }
+                    reportArea.setText(sb.toString());
                 } else {
                     showAlert(Alert.AlertType.WARNING, "Not Found", "Guest ID does not exist.");
                 }
@@ -525,14 +563,16 @@ private Tab createReportsAndGuestTab() {
         DatePicker dpStart = new DatePicker(LocalDate.now().plusDays(10));
         DatePicker dpEnd = new DatePicker(LocalDate.now().plusDays(15));
         TextField tfFacility = new TextField("Swimming Pool");
-        TextField tfType = new TextField("bungalow");
+        ComboBox<String> cbType = new ComboBox<>();
+        cbType.getItems().addAll("bungalow", "empty pitch", "static mobile home", "apartment");
+        cbType.setValue("bungalow");
 
         grid.add(new Label("Min Stars:"), 0, 0); grid.add(tfStars, 1, 0);
         grid.add(new Label("Max Budget (€):"), 0, 1); grid.add(tfMaxBudget, 1, 1);
         grid.add(new Label("Start Date:"), 0, 2); grid.add(dpStart, 1, 2);
         grid.add(new Label("End Date:"), 0, 3); grid.add(dpEnd, 1, 3);
         grid.add(new Label("Required Facility:"), 0, 4); grid.add(tfFacility, 1, 4);
-        grid.add(new Label("Dwelling Type:"), 0, 5); grid.add(tfType, 1, 5);
+        grid.add(new Label("Dwelling Type:"), 0, 5); grid.add(cbType, 1, 5);
 
         Button btnFind = new Button("Run Smart Find");
         TextArea resultArea = new TextArea();
@@ -544,8 +584,7 @@ private Tab createReportsAndGuestTab() {
                 int stars = Integer.parseInt(tfStars.getText().trim());
                 double bgt = Double.parseDouble(tfMaxBudget.getText().trim());
                 String res = manager.smartFind(stars, bgt, dpStart.getValue(), dpEnd.getValue(),
-                        tfFacility.getText().trim(), tfType.getText().trim());
-
+                tfFacility.getText().trim(), cbType.getValue());
                 if (res != null) {
                     resultArea.setText(res);
                 } else {
